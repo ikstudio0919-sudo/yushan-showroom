@@ -222,9 +222,9 @@ void main(){ vec3 d=normalize(D), c=skyc(d);
   W.light = light; W.su = su; W.dome = dome; W.sun = sun; W.dark = () => night;
   let cubeFar = null;
   function capture() {
-    dirtyEnv = false; const v = [air.visible, folk.visible, kit.visible], xb = W.xb && W.xb.visible; if (W.xb) W.xb.visible = false; dome.visible = true; deck.visible = false; air.visible = folk.visible = kit.visible = false; const old = scene.environment; if (!envRT) scene.environment = null; const ra = W.reflA.value; W.reflA.value = 0;
+    dirtyEnv = false; const v = [air.visible, folk.visible, kit.visible], xb = W.xb && W.xb.visible; const tk = W.tank && W.tank.visible; if (W.tank) W.tank.visible = false; if (W.xb) W.xb.visible = false; dome.visible = true; deck.visible = false; air.visible = folk.visible = kit.visible = false; const old = scene.environment; if (!envRT) scene.environment = null; const ra = W.reflA.value; W.reflA.value = 0;
     cube.position.set(1, 0, E.place === 'hall' ? 3.2 : 3); const tm = R.toneMapping; R.toneMapping = THREE.NoToneMapping; if (E.place === 'fly') { if (!cubeFar) { cubeFar = new THREE.CubeCamera(2, 60000, cubeRT); cubeFar.up.set(0, 0, 1); W.fw.add(cubeFar); } cubeFar.position.set(0, 0, 30); cubeFar.update(R, W.fw); } else cube.update(R, scene); R.toneMapping = tm; scene.environment = old; W.reflA.value = ra;
-    [air.visible, folk.visible, kit.visible] = v; if (W.xb) W.xb.visible = xb; dome.visible = false; deck.visible = true; const n = pm.fromCubemap(cubeRT.texture); envRT?.dispose(); envRT = n; scene.environment = n.texture; W.changed();
+    [air.visible, folk.visible, kit.visible] = v; if (W.tank) W.tank.visible = tk; if (W.xb) W.xb.visible = xb; dome.visible = false; deck.visible = true; const n = pm.fromCubemap(cubeRT.texture); envRT?.dispose(); envRT = n; scene.environment = n.texture; W.changed();
   }
   let second = 0;
   W.stepLight = (dt, still) => { const nt = still ? E.time : night + clamp(E.time - night, -dt * .8, dt * .8), nl = still ? +E.lamps : lampA + clamp(+E.lamps - lampA, -dt * 3, dt * 3); if (nt !== night || nl !== lampA) { night = nt; lampA = nl; light(); second = 2; } if (dirtyEnv && (night === E.time && lampA === +E.lamps || !envRT)) { capture(); if (second-- > 0) dirtyEnv = true; } };
