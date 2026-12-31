@@ -64,6 +64,14 @@ canvas.view,canvas.gauge,canvas.map{width:100%;display:block;border-radius:calc(
 @media(max-width:719px){#bar strong{display:none}.pb{padding-left:12px;padding-right:12px}#caption{bottom:auto;top:66px;width:94vw}}
 @media(pointer:coarse){.btn.sm,.tog{min-height:44px}.ic{width:44px;height:44px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.tadf{display:block}.tadf h2{font-size:1em;font-weight:600;margin:14px 0 7px}.tadf section>h2:first-child{margin-top:4px}.tadf [hidden]{display:none!important}
+.tadf button{min-height:40px;padding:4px 10px;border:1px solid transparent;background:var(--fill);border-radius:calc(var(--rad)*.75);cursor:pointer;line-height:1.3}.tadf button:hover{background:var(--fill2)}.tadf button[aria-pressed=true],.tadf button[aria-selected=true],.tadf .go{background:var(--ac);color:var(--acink);font-weight:600}
+.tadf .t-tabs{display:grid;grid-template-columns:repeat(6,1fr);gap:3px;padding:3px;background:var(--fill);border-radius:var(--rad);margin-bottom:10px;position:sticky;top:0;z-index:1;backdrop-filter:blur(8px)}.tadf .t-tabs button{padding:4px 0;background:none}.tadf .t-tabs button[aria-selected=true]{background:var(--ac)}
+.tadf .grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}.tadf .t-views{grid-template-columns:repeat(3,1fr);margin-bottom:7px}.tadf .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr}.tadf .seg button{padding:2px 4px}.tadf .go{width:100%;min-height:50px}
+.tadf .row{display:grid;grid-template-columns:76px 1fr 56px;gap:9px;align-items:center;min-height:40px}.tadf .row output{text-align:right;color:var(--dim);font-variant-numeric:tabular-nums}.tadf input[type=range]{width:100%}.tadf input[type=search]{width:100%;min-height:42px}.tadf input[type=color]{width:100%;height:38px}
+.tadf .sw{height:auto;overflow:visible;margin:0;display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.tadf .sw button{padding:5px}.tadf .sw i{display:block;height:26px;border-radius:4px;margin-bottom:4px;border:1px solid var(--line)}
+.tadf .sys{display:flex;align-items:center;gap:9px;min-height:40px;cursor:pointer}.tadf .sys span{flex:1}.tadf .sys small{color:var(--dim)}.tadf .cov{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:8px;align-items:center;padding:3px 0;line-height:1.3}.tadf .cov div{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:5px}.tadf .cov button{padding:3px;margin:0}
+.tadf .note{color:var(--dim);margin:9px 0 0}.tadf .t-hits button{width:100%;text-align:left;margin-top:5px}.tadf .t-info{background:var(--fill);border-radius:var(--rad);padding:10px 12px;margin-bottom:10px}.tadf .t-info h2{margin:0 60px 4px 0}.tadf .t-info p{margin:4px 0}.tadf .t-info .x{float:right}.tadf .btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.tadf .t-now{margin:0 0 10px;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body data-bar="top">
@@ -149,6 +157,22 @@ vec3 shade(vec3 P,vec3 N,vec3 W,vec3 base,float me,float ro,float sh,float ind){
  for(int i=0;i<4;i++){vec3 L=uFl[i].xyz-P;float d2=dot(L,L);if(uFl[i].w>0.)c+=dif*uFlC[i]*uFl[i].w*max(dot(N,L)/sqrt(d2)+.25,0.)/(1.+d2*.12);}
  if(uHead>0.){vec3 L=uCam-P;float d2=dot(L,L);c+=(dif+f0*.25)*uHead*max(dot(N,L)/sqrt(d2),0.)*6./(3.+d2);}
  return c;}
+/* well deck: ten ceiling floods, beacons and light from the water; vehicles cast shadows through a height map */
+uniform vec4 uDk,uDkC,uDkB;uniform highp sampler2D uDkH;uniform vec3 uCamL;
+float dkMask(vec3 p){return smoothstep(-75.7,-74.6,p.x)*(1.-smoothstep(-32.,-24.5,p.x))*step(abs(p.y),7.75)*step(.75,p.z)*(1.-smoothstep(9.85,10.,p.z));}
+float dkShade(vec3 p,vec3 d){float tm=clamp((5.4-p.z)/max(d.z,.1),0.,1.),r=1.,j=fract(sin(dot(gl_FragCoord.xy,vec2(12.99,78.23)))*43758.5);
+ for(int i=0;i<8;i++){float t=tm*(float(i)+.25+.7*j)/8.;vec3 q=p+d*t;float h=9.5-9.*textureLod(uDkH,vec2((q.x+76.)/50.,(q.y+8.)/16.),0.).r;r=min(r,1.-smoothstep(.02,.12+t*1.6,h-q.z));}return r;}
+vec3 dkAxis(float i,float s){return normalize(vec3(uDkB.y*.55*sin(uTime*.7+i*1.7+s),uDkB.y*.38*cos(uTime*.9+i*2.3),-1.));}
+float dkWater(vec2 u){vec2 p=mod(u*1.05,6.2831853)-250.,i=p;float c=1.;for(int n=0;n<4;n++){float t=uTime*.7*(1.-3.5/float(n+1));i=p+vec2(cos(t-i.x)+sin(t+i.y),sin(t-i.y)+cos(t+i.x));c+=1./length(vec2(p.x/(sin(i.x+t)/.005),p.y/(cos(i.y+t)/.005)));}c=1.17-pow(c/5.,1.4);return min(pow(abs(c),8.)*1.5,2.);}
+vec3 dkLight(vec3 P,vec3 N,vec3 dif,vec3 f0,float ro){
+ vec3 W=normalize(uCamL-P),c=vec3(0);float g=clamp((P.x+70.6)/9.3,0.,3.999),a2=max(ro*ro*ro*ro,.002),k0=floor(g);
+ for(int j=0;j<4;j++){float i=k0+float(j&1),s=j<2?1.:-1.;vec3 d=vec3(-70.6+9.3*i,s*3.08,9.3)-P;float d2=dot(d,d);vec3 l=d/sqrt(d2);float cs=dot(-l,dkAxis(i,s)),sp=smoothstep(uDkB.z,uDkB.w,cs);if(sp<=0.)continue;
+  float nl=max(dot(N,l),0.);if(nl<=0.)continue;float e=sp*nl*15./(4.+d2*.62)*dkShade(P+N*.10,d);vec3 H=normalize(W+l);float nh=max(dot(N,H),0.),q=nh*nh*(a2-1.)+1.;c+=(dif+f0*min(a2/(q*q)*.25,14.))*e;}
+ c*=uDkC.rgb*uDk.x;
+ if(uDk.y>.002)for(int i=0;i<4;i++){vec3 L=vec3(i<2?-71.5:-36.,(i&1)==0?6.7:-6.7,6.6)-P;float d2=dot(L,L),a=uTime*3.4+float(i)*1.57;vec3 l=L/sqrt(d2);float b=pow(max(dot(normalize(-l.xy+1e-4),vec2(cos(a),sin(a))),0.),14.)+pow(max(dot(normalize(-l.xy+1e-4),-vec2(cos(a),sin(a))),0.),14.);c+=dif*vec3(1.,.42,.05)*uDk.y*max(dot(N,l)*.8+.2,0.)*b*34./(5.+d2);}
+ if(uDk.z>.002){float u=abs(N.z)>.6?dkWater(P.xy):abs(N.y)>abs(N.x)?dkWater(P.xz*vec2(1.,1.3)):dkWater(P.yz*vec2(1.,1.3));c+=dif*vec3(.22,.85,1.)*uDk.z*u*(N.z<-.3?1.3:1.)*.62;}
+ return c;}
+vec3 dkMix(vec3 c,vec3 P,vec3 N,vec3 base,float me,float ro){float m=dkMask(P),f=smoothstep(-75.7,-74.6,P.x)*(1.-smoothstep(26.,32.,P.x))*step(abs(P.y),9.5)*step(.75,P.z)*(1.-smoothstep(9.85,10.,P.z));if(f<=0.)return c;c=mix(c,c*(uDk.w+uDkC.rgb*uDk.x*.38),f*(1.-m));if(m<=0.)return c;return mix(c,c*uDk.w+dkLight(P,N,base*(1.-me),mix(vec3(.04),base,me),max(ro,.12)),m);}
 vec3 haze(vec3 c,vec3 P){if(uEnv==0)return c;float d=length(P-uCam);return mix(uHor*.96,c,exp(-d*.00017-pow(d*.00006,2.)));}
 `;
 const SHADOW=`
@@ -172,7 +196,7 @@ const SHIP_FS=HEAD+NOISE+ENV+SHADOW+`
 in vec3 vR,vL,vW,vN;flat in int vMt,vId;flat in float vHi;flat in int vCat;
 uniform highp sampler2D uPal;uniform sampler2D uDec;uniform vec4 uClip;uniform float uClipOn,uMirror,uSee,uSeeM[4];
 uniform int uPat;uniform vec3 uPc[3];uniform vec4 uPp;uniform float uPzone[16];uniform vec2 uWear;
-uniform vec4 uDr[4];uniform vec2 uDs[4];uniform vec3 uInd;
+uniform vec4 uDr[4];uniform vec2 uDs[4];uniform vec3 uInd;uniform mat4 uM;
 layout(location=0)out vec4 o;
 vec3 pattern(vec3 b,vec3 p){float s=uPp.x,cv=uPp.y,an=uPp.z;p+=vec3(uPp.w*17.3,uPp.w*5.1,uPp.w*9.7);
  float ca=cos(an),sa=sin(an);vec2 q=mat2(ca,-sa,sa,ca)*vec2(p.x,p.z+p.y*.8);
@@ -198,7 +222,7 @@ void main(){
    uv/=uDr[i].zw;if(ok&&abs(uv.x)<1.&&abs(uv.y)<1.){vec4 t=texture(uDec,vec2(uv.x*.5+.5,(float(i)+.5-uv.y*.5)*.25));vec3 tc=t.a>.001?t.rgb/t.a:vec3(0);base=mix(base,pow(tc,vec3(2.2)),t.a*uDs[i].y);}}
  }
  float ind=vCat==1?uInd.x:0.;float sh=vCat==1&&uInd.y>.5?0.:shadow(vL,normalize(vN)*sign(dot(normalize(vN),W)));
- vec3 c=shade(vW,N,W,base,me,ro,sh,ind)+base*em*(vCat<2?mix(1.,2.4,uNight):1.);
+ vec3 c=shade(vW,N,W,base,me,ro,sh,ind);if(vCat<2)c=dkMix(c,vL,transpose(mat3(uM))*N,base,me,ro);c+=base*em*(vCat<2?mix(1.,2.4,uNight)*mix(vec3(1.),uDkC.rgb*uDk.x*1.15,dkMask(vL)):vec3(1.));
  if(vHi>0.)c=mix(c,uInd.z>.5?vec3(1.2,.42,.2):vec3(1.2,.42,.2),vHi*(.28+.12*sin(uTime*5.)));
  o=vec4(haze(c,vW),1);}`;
 const DEPTH_VS=HEAD+`layout(location=0)in vec3 aP;layout(location=1)in uvec4 aA;layout(location=2)in uvec2 aN;uniform mat4 uVP;`+NODEFN+`
@@ -212,9 +236,18 @@ vec3 rz(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(c*p.x-s*p.y,s*p.x+c*
 const AAV_VS=HEAD+AAV_POS+`uniform mat4 uM;out vec3 vL,vW,vN,vT;
 void main(){vec4 t=uAt[gl_InstanceID];vL=rz(aP,t.w)+t.xyz;vec2 e=(aO-128.)/127.;vec3 n=vec3(e,1.-abs(e.x)-abs(e.y));if(n.z<0.)n.xy=(1.-abs(n.yx))*vec2(n.x>=0.?1.:-1.,n.y>=0.?1.:-1.);
  vN=mat3(uM)*rz(normalize(n),t.w);vT=vec3(aT,aL);vW=(uM*vec4(vL,1)).xyz;gl_Position=uVP*vec4(vW,1);}`;
-const AAV_FS=HEAD+ENV+`in vec3 vL,vW,vN,vT;uniform mediump sampler2DArray uAT;uniform vec4 uClip;uniform float uClipOn;uniform vec3 uInd;layout(location=0)out vec4 o;
+const AAV_FS=HEAD+ENV+`in vec3 vL,vW,vN,vT;uniform mat4 uM;uniform mediump sampler2DArray uAT;uniform vec4 uClip;uniform float uClipOn;uniform vec3 uInd;layout(location=0)out vec4 o;
 void main(){if(uClipOn>.5&&dot(vL,uClip.xyz)>uClip.w)discard;vec3 N=normalize(vN),W=normalize(uCam-vW);if(dot(N,W)<0.)N=-N;
- vec3 b=texture(uAT,vec3(vT.xy,floor(vT.z+.5))).rgb*1.35;o=vec4(haze(shade(vW,N,W,b,0.,.68,0.,uInd.x),vW),1);}`;
+ vec3 b=texture(uAT,vec3(vT.xy,floor(vT.z+.5))).rgb*1.35;o=vec4(haze(dkMix(shade(vW,N,W,b,0.,.68,0.,uInd.x),vL,transpose(mat3(uM))*N,b,0.,.55),vW),1);}`;
+/* visible beams of the ceiling floods and beacons */
+const BEAM_VS=HEAD+`uniform mat4 uVP,uM;uniform vec4 uDkB,uDkC,uDk;uniform float uTime;out vec3 vP,vA,vX,vC;out float vR;
+void main(){int q=gl_VertexID%6,k=gl_VertexID/6;float a=(float(k)+((q==1||q==2||q==4)?1.:0.))/40.*6.2831853,h=(q==2||q==4||q==5)?1.:0.;vec3 o,x;float len,r;int n=gl_InstanceID;
+ if(n<10){float i=float(n%5),s=n<5?1.:-1.;o=vec3(-70.6+9.3*i,s*3.08,9.34);x=normalize(vec3(uDkB.y*.55*sin(uTime*.7+i*1.7+s),uDkB.y*.38*cos(uTime*.9+i*2.3),-1.));len=8.3/-x.z;float c=mix(uDkB.z,uDkB.w,.55);r=sqrt(1.-c*c)/c;vC=uDkC.rgb*uDk.x;}
+ else{int i=(n-10)/2;float b=uTime*3.4+float(i)*1.57+(n%2==0?0.:3.14159265);o=vec3(i<2?-71.5:-36.,(i&1)==0?6.7:-6.7,6.6);x=normalize(vec3(cos(b),sin(b),-.10));len=11.;r=.16;vC=vec3(1.,.42,.05)*uDk.y*2.2;}
+ vec3 u=normalize(cross(x,abs(x.z)>.9?vec3(0,1,0):vec3(0,0,1))),v=cross(x,u);float w=.07+len*r*h;vec3 e=u*cos(a)+v*sin(a);vP=o+x*len*h+e*w;vA=normalize(e-x*r);vX=x;vR=h;gl_Position=uVP*uM*vec4(vP,1);}`;
+const BEAM_FS=HEAD+NOISE+`in vec3 vP,vA,vX,vC;in float vR;uniform vec3 uCamL;uniform float uTime,uShaft,uClipOn;uniform vec4 uClip;layout(location=0)out vec4 o;
+void main(){if(uClipOn>.5&&dot(vP,uClip.xyz)>uClip.w)discard;if(abs(vP.y)>7.7||vP.z<1.03||vP.x<-75.5)discard;vec3 W=normalize(uCamL-vP);float f=abs(dot(normalize(vA),W))/max(length(cross(vX,W)),.25);f=smoothstep(0.,1.,clamp(f,0.,1.));f*=f;
+ float d=.65+.7*n3(vP*.55+vec3(uTime*.12,uTime*.07,-uTime*.10))*n3(vP*1.7-vec3(0,0,uTime*.2));o=vec4(vC*f*d*uShaft*.085*pow(1.-vR,1.25)*smoothstep(0.,.02,vR+.01),0);}`;
 const AAV_DVS=HEAD+AAV_POS+`out vec3 vL;flat out ivec3 vI;void main(){vec4 t=uAt[gl_InstanceID];vL=rz(aP,t.w)+t.xyz;vI=ivec3(0,5,1);gl_Position=uVP*vec4(vL,1);}`;
 /* simple meshes: rounds, missiles, targets, buoys */
 const OBJ_VS=HEAD+`layout(location=0)in vec3 aP;layout(location=1)in vec3 aNr;layout(location=2)in vec3 aC;layout(location=3)in vec4 aX;uniform mat4 uVP,uM;uniform float uEx;out vec3 vW,vN,vC,vL;out vec3 vX;
@@ -273,7 +306,7 @@ E.init=function(cv){
  const gl=cv.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance',preserveDrawingBuffer:false});if(!gl)throw new Error('這個瀏覽器沒有開啟 WebGL 2，無法顯示 3D 場景。');
  E.cv=cv;E.gl=gl;E.hdr=!!gl.getExtension('EXT_color_buffer_float')||!!gl.getExtension('EXT_color_buffer_half_float');gl.getExtension('OES_texture_float_linear');E.maxS=Math.min(gl.getParameter(gl.MAX_SAMPLES),8);
  const P=(vs,fs)=>{const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);gl.attachShader(p,h);p['s'+t]=h}gl.linkProgram(p);p.vs=vs;return p};
- E.P={ship:P(SHIP_VS,SHIP_FS),depth:P(DEPTH_VS,DEPTH_FS),aav:P(AAV_VS,AAV_FS),aavd:P(AAV_DVS,DEPTH_FS),aavp:P(AAV_DVS,PICK_FS),pick:P(DEPTH_VS,PICK_FS),obj:P(OBJ_VS,OBJ_FS),sky:P(FS_VS,SKY_FS),wat:P(WAT_VS,WAT_FS),wake:P(FS_VS,WAKE_FS),part:P(PART_VS,PART_FS),ao:P(FS_VS,AO_FS),aob:P(FS_VS,AOB_FS),br:P(FS_VS,BR_FS),post:P(FS_VS,POST_FS)};
+ E.P={ship:P(SHIP_VS,SHIP_FS),depth:P(DEPTH_VS,DEPTH_FS),aav:P(AAV_VS,AAV_FS),aavd:P(AAV_DVS,DEPTH_FS),aavp:P(AAV_DVS,PICK_FS),beam:P(BEAM_VS,BEAM_FS),pick:P(DEPTH_VS,PICK_FS),obj:P(OBJ_VS,OBJ_FS),sky:P(FS_VS,SKY_FS),wat:P(WAT_VS,WAT_FS),wake:P(FS_VS,WAKE_FS),part:P(PART_VS,PART_FS),ao:P(FS_VS,AO_FS),aob:P(FS_VS,AOB_FS),br:P(FS_VS,BR_FS),post:P(FS_VS,POST_FS)};
  for(const k in E.P){const p=E.P[k];if(!gl.getProgramParameter(p,gl.LINK_STATUS)){const l=[gl.getProgramInfoLog(p),gl.getShaderInfoLog(p['s'+gl.VERTEX_SHADER]),gl.getShaderInfoLog(p['s'+gl.FRAGMENT_SHADER])].join('\n');throw new Error('著色器編譯失敗（'+k+'）\n'+l)}
   p.u={};const n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);let unit=0;gl.useProgram(p);for(let i=0;i<n;i++){const a=gl.getActiveUniform(p,i),nm=a.name.replace('[0]',''),loc=gl.getUniformLocation(p,a.name);p.u[nm]={loc,type:a.type,size:a.size};if(a.type===gl.SAMPLER_2D||a.type===gl.SAMPLER_2D_ARRAY||a.type===gl.SAMPLER_2D_SHADOW){p.u[nm].unit=unit;gl.uniform1i(loc,unit++)}}}
  E.vao0=gl.createVertexArray();
@@ -348,6 +381,9 @@ E.draw=function(cat){const gl=E.gl;for(const[a,n]of E.rng[cat])gl.drawElements(g
 E.mesh=function(arr){const gl=E.gl,v=gl.createVertexArray(),b=gl.createBuffer();gl.bindVertexArray(v);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(arr),gl.STATIC_DRAW);[[0,3,0],[1,3,12],[2,3,24],[3,4,36]].forEach(([i,n,o])=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,52,o)});gl.bindVertexArray(null);return{v,n:arr.length/13}};
 E.obj=function(m,M,ex=0,tint=[0,0,0,0]){E.set({uM:A.m4(M),uEx:ex,uTint:tint});E.gl.bindVertexArray(m.v);E.gl.drawArrays(E.gl.TRIANGLES,0,m.n)};
 E.full=function(){const gl=E.gl;gl.bindVertexArray(E.vao0);gl.drawArrays(gl.TRIANGLES,0,3)};
+/* height of the parked vehicles, seen from the ceiling of the well deck */
+E.dockMap=function(){if(E.dkT)return E.dkT;const gl=E.gl,w=2048,h=656;E.dkT=E.tex(w,h,gl.DEPTH_COMPONENT24,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);const f=E.fbo(null,E.dkT);gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);gl.viewport(0,0,w,h);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT);
+ E.drawAAV(E.P.aavd,{uVP:new Float32Array([2/50,0,0,0, 0,2/16,0,0, 0,0,-2/9,0, 51/25,0,10/9,1]),uClipOn:0});gl.bindVertexArray(null);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.deleteFramebuffer(f);return E.dkT};
 /* ---------- picking ---------- */
 E.pick=function(nx,ny){const gl=E.gl,S=E.S;if(!S||!S.vp)return null;const w=E.w,h=E.h,pm=new Float32Array(16);pm[0]=w;pm[5]=h;pm[10]=1;pm[15]=1;pm[12]=-nx*w;pm[13]=-ny*h;const L=M4.mul(M4.mul(pm,S.vp),A.m4(S.M));gl.bindFramebuffer(gl.FRAMEBUFFER,E.pickF);gl.viewport(0,0,1,1);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);
  E.use(E.P.pick,{uVP:L,uNode:E.nt,uVar:S.variant,uNum:S.num,uClip:S.clip,uClipOn:S.clipOn});gl.bindVertexArray(E.sv);E.draw(0);E.draw(1);E.drawAAV(E.P.aavp,{uVP:L,uClip:S.clip,uClipOn:S.clipOn});const a=new Uint8Array(4);gl.readBuffer(gl.COLOR_ATTACHMENT0);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,a);let p=null;if(E.hdr&&a[3]){const f=new Float32Array(4);gl.readBuffer(gl.COLOR_ATTACHMENT1);gl.readPixels(0,0,1,1,gl.RGBA,gl.FLOAT,f);p=[f[0],f[1],f[2]]}gl.bindFramebuffer(gl.FRAMEBUFFER,null);return a[3]?{node:a[0]|a[1]<<8,mat:a[2],cat:a[3]-1,p}:null};
@@ -357,7 +393,7 @@ E.render=function(S){E.S=S;if(!E.seeM){E.seeM=new Float32Array(4).fill(-1);let n
  const M=A.m4(S.M),sunL=A.idir(S.M,S.sun);const inv=[S.M[0],S.M[1],S.M[2],0,S.M[4],S.M[5],S.M[6],0,S.M[8],S.M[9],S.M[10],0,0,0,0,1];const t=A.idir(S.M,[S.M[3],S.M[7],S.M[11]]);inv[12]=-t[0];inv[13]=-t[1];inv[14]=-t[2];const IM=new Float32Array(inv);
  if(E.q.shadow)E.shadowMap(sunL);else if(!E.sht){E.q.shadow=1024;E.shadowMap(sunL);E.q.shadow=0}
  const fl=new Float32Array(16),fc=new Float32Array(12);S.flash.slice(0,4).forEach((f,i)=>{fl.set([...f.p,f.i],i*4);fc.set(f.c,i*3)});
- const env={uCam:S.cam,uSun:S.sun,uSunC:S.sunC,uZen:S.zen,uHor:S.hor,uEnv:S.env,uAmb:S.amb,uNight:S.night,uHead:S.head,uCloud:S.cloud,uTime:S.time,uFl:fl,uFlC:fc,uSh:E.sht,uShM:E.shM,uShOn:E.q.shadow?1:0,uShT:1/(E.shN||1)};
+ const env={uCam:S.cam,uSun:S.sun,uSunC:S.sunC,uZen:S.zen,uHor:S.hor,uEnv:S.env,uAmb:S.amb,uNight:S.night,uHead:S.head,uCloud:S.cloud,uTime:S.time,uFl:fl,uFlC:fc,uSh:E.sht,uShM:E.shM,uShOn:E.q.shadow?1:0,uShT:1/(E.shN||1),uDkH:E.dockMap(),uCamL:A.ipt(S.M,S.cam),...S.dk};
  const shipU=Object.assign({uVP:vp,uM:M,uNode:E.nt,uVar:S.variant,uNum:S.num,uPal:E.pt,uDec:E.dec,uClip:S.clip,uClipOn:S.clipOn,uMirror:0,uSee:S.see?1:0,uSeeM:E.seeM,uInd:[S.ind,1,0]},S.paint,env);
  gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);gl.depthFunc(gl.LEQUAL);
  /* wake */
@@ -368,6 +404,8 @@ E.render=function(S){E.S=S;if(!E.seeM){E.seeM=new Float32Array(4).fill(-1);let n
  E.use(E.P.ship,shipU);gl.bindVertexArray(E.sv);E.draw(0);if(S.inside)E.draw(1);if(!sea)E.draw(2);if(S.inside)E.drawAAV(E.P.aav,Object.assign({uVP:vp,uM:M,uClip:S.clip,uClipOn:S.clipOn,uInd:[S.ind,1,0]},env));
  E.use(E.P.obj,Object.assign({uVP:vp,uPrev:0},env));S.objects(E.obj);
  if(sea){const iv=E.inv(vp);gl.depthMask(false);E.use(E.P.sky,Object.assign({uIVP:iv},env));E.full();gl.depthMask(true);E.use(E.P.wat,Object.assign({uVP:vp,uCtr:[S.cam[0],S.cam[1]],uCamZ:S.cam[2],uIM:IM,uRefl:E.rf.t,uReflOn:rf?1:0,uRes:[w,h],uWake:E.wk[0].t,uWk:S.wkw,uWv:S.wv,uWp:S.wp,uSea:S.seaA,uSpd:S.spd,uHB:S.hb,uDeep:S.deep},env));gl.bindVertexArray(E.wv);gl.drawElements(gl.TRIANGLES,E.wn,gl.UNSIGNED_INT,0)}
+ if(E.hook&&E.hook(S,pr,vw,w,h)){gl.bindFramebuffer(gl.FRAMEBUFFER,E.ms);gl.viewport(0,0,w,h);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE)}
+ if(S.inside&&S.shaft>.01){gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.depthMask(false);E.use(E.P.beam,{uVP:vp,uM:M,uCamL:env.uCamL,uTime:S.time,uShaft:S.shaft,uClip:S.clip,uClipOn:S.clipOn,uDkB:S.dk.uDkB,uDkC:S.dk.uDkC,uDk:S.dk.uDk});gl.bindVertexArray(E.vao0);gl.drawArraysInstanced(gl.TRIANGLES,0,240,S.dk.uDk[1]>.01?18:10);gl.depthMask(true);gl.disable(gl.BLEND)}
  if(S.pn){gl.bindBuffer(gl.ARRAY_BUFFER,E.pb);gl.bufferSubData(gl.ARRAY_BUFFER,0,E.pd.subarray(0,S.pn*12));gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);const r=V.norm(V.cross(S.dir,S.up)),u=V.cross(r,S.dir);E.use(E.P.part,{uVP:vp,uR:r,uU:u,uCam:S.cam});gl.bindVertexArray(E.pv);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,S.pn);gl.depthMask(true);gl.disable(gl.BLEND)}
  gl.bindVertexArray(null);gl.bindFramebuffer(gl.READ_FRAMEBUFFER,E.ms);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,E.res);gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT,gl.NEAREST);
  gl.disable(gl.DEPTH_TEST);const ao=E.q.ao&&S.aoS>0;
@@ -520,11 +558,18 @@ function light(){if(G.env===0){Object.assign(LIGHT,{sun:V.norm([-.28,-.52,.81]),
  const e=Math.sin((G.hour-6)/12*PI)*64*RAD,a=(-100+(G.hour-6)*15)*-RAD+.6,day=smooth(clamp((e/RAD+4)/16,0,1)),gold=smooth(clamp(1-Math.abs(e/RAD-5)/15,0,1)),nt=1-smooth(clamp((e/RAD+7)/9,0,1));const ov=G.cloud;
  let sun=V.norm([Math.cos(a)*Math.cos(e),Math.sin(a)*Math.cos(e),Math.max(Math.sin(e),.045)]);let sc=V.mul(V.mix([1.05,1.0,.93],[1.25,.62,.26],gold),3.0*day*(1-ov*.62)+.0);if(nt>.55){sun=V.norm([.45,-.5,.74]);sc=[.055,.07,.105]}else if(day<.05)sc=V.mul(sc,.3);
  const zen=V.mix(V.mix([.115,.27,.62],[.34,.42,.52],ov*.7),[.16,.2,.36],gold*.7),hor=V.mix(V.mix([.56,.70,.84],[.60,.66,.71],ov),[.92,.55,.34],gold*.8);Object.assign(LIGHT,{sun,sunC:sc,zen:V.add(V.mul(zen,day*.96),[.0045,.0075,.016]),hor:V.add(V.mul(hor,day*.97+gold*.03),[.012,.018,.03]),amb:1.05,night:nt})}
+/* ---------- well deck light ---------- */
+const DKM={work:['整備白光',[1,.93,.82],1,0,0,.30,0],red:['夜航紅光',[1,.085,.04],1.05,0,0,.10,0],blue:['戰備藍光',[.16,.40,1],1.25,0,0,.12,0],scan:['掃描聚光',[.86,.94,1],1.9,0,0,.10,1],water:['水波光影',[.30,.72,.80],.55,0,1,.16,0],alert:['警示旋燈',[1,.50,.16],.38,1,0,.13,0]};
+const DK={mode:'work',I:1,fog:.55,beacon:false,water:false,show:false,t:0,c:[1,.93,.82,1,0,0,.3,0]};
+function dkMode(k){DK.mode=k;UI.tick&&UI.tick()}
+function dkShow(on){DK.show=on;DK.t=0;if(on)goRoom(ROOMS.find(r=>r.n==='泛水塢艙'));UI.tick()}
+function stepDock(dt){if(DK.show&&(DK.t+=dt)>7){DK.t=0;const k=Object.keys(DKM);dkMode(k[(k.indexOf(DK.mode)+1)%k.length])}const m=DKM[DK.mode],gate=[...PRM.keys()].some(i=>PRM[i].n==='艉門'&&Math.abs(E.val[i]-T[i])>.01),t=[...m[1],m[2]*DK.I,Math.max(m[3],DK.beacon||gate?1:0),Math.max(m[4],DK.water?1:0),m[5]*lerp(.5,1,Math.min(DK.I,1)),m[6]],k=1-Math.exp(-dt*3);for(let i=0;i<8;i++)DK.c[i]+=(t[i]-DK.c[i])*k}
+const dkU=()=>{const c=DK.c,s=c[7];return{uDk:[c[3],c[4],c[5],c[6]],uDkC:[c[0],c[1],c[2],1],uDkB:[0,s,lerp(.60,.93,s),lerp(.90,.975,s)]}};
 /* ---------- camera ---------- */
 const CAM={t:[0,0,8],yaw:-PI*.25,pit:-.2,dist:150,fov:.75,mode:'orbit',an:null,roll:0};
 const cdir=(y,p)=>[Math.cos(p)*Math.cos(y),Math.cos(p)*Math.sin(y),Math.sin(p)];
 const f2=l=>clamp(2*Math.atan(18/l*.5625),.24,1.5);
-const VIEWS=[['全景',[-108,-75,30],[4,2,8],21,0],['艦艏',[104,-34,14],[40,0,11],28,0],['艦艉塢艙',[-118,-20,11],[-66,0,4.5],30,0],['右舷跳板',[-14,-46,9],[-3,-9,7],30,0],['飛行甲板',[-96,-28,26],[-48,0,11],30,0],['艦橋前方',[62,-16,24],[36,0,19],32,0],['76 公厘砲',[69,-11,18.5],[57,0,14.6],35,0],['艏方陣',[56,-8,20],[47.5,0,17.6],38,0],['飛彈甲板',[-9,15,27],[5,-1,18.5],28,0],['雙桅與雷達',[-24,-42,44],[8,0,30],32,0],['甲板俯視',[-2,-.5,56],[-2,0,10],20,0],['推進器與舵',[-96,-17,-3.5],[-66,-3,-3.4],32,0]];
+const VIEWS=[['全景',[-108,-75,30],[4,2,8],21,0],['艦艏',[104,-34,14],[40,0,11],28,0],['艦艉塢艙',[-118,-20,11],[-66,0,4.5],30,0],['右舷跳板',[-14,-46,9],[-3,-9,7],30,0],['飛行甲板',[-96,-28,26],[-48,0,11],30,0],['艦橋前方',[62,-16,24],[36,0,19],32,0],['76 公厘砲',[69,-11,18.5],[57,0,14.6],35,0],['艏方陣',[56,-8,20],[47.5,0,17.6],38,0],['飛彈甲板',[-9,15,27],[5,-1,18.5],28,0],['雙桅與雷達',[-24,-42,44],[8,0,30],32,0],['甲板俯視',[-2,-.5,56],[-2,0,10],20,0],['推進器與舵',[-96,-17,-3.5],[-66,-3,-3.4],32,0],['TADF 戰機',[-40,17.5,17],[-58.5,0,12],30,0]];
 const HALLV=[['庫房全覽',[-118,-78,42],[30,10,6],17],['塢門方向',[-60,-70,18],[90,0,20],20],['控制室',[60,66,30],[-120,-4,24],24],['彈藥長廊',[-92,-73,1.6],[-30,-57,-1.5],28]];
 const ROOMS=META.cams.map(c=>({n:c[1].replace(/^\d+ /,''),p:c.slice(2,5),d:c.slice(5,8),l:c[8]}));
 function camTo(p,t,fov,dur=1.5,dist){const d=V.sub(t,p),l=V.len(d),n=V.norm(d);CAM.mode='orbit';const to={yaw:Math.atan2(n[1],n[0]),pit:Math.asin(clamp(n[2],-1,1)),dist:dist||l,fov,p:[...p]};if(!dur||UI.cfg&&!UI.cfg.anim){CAM.t=V.mad(p,n,to.dist);CAM.yaw=to.yaw;CAM.pit=to.pit;CAM.dist=to.dist;CAM.fov=fov;CAM.an=null;return}CAM.an={t:0,dur,a:{yaw:CAM.yaw,pit:CAM.pit,dist:CAM.dist,fov:CAM.fov,p:V.mad(CAM.t,cdir(CAM.yaw,CAM.pit),-CAM.dist)},b:to}}
@@ -547,6 +592,8 @@ const allDoors=(v,f)=>PRM.forEach((p,i)=>{if((p.k==='door')&&(!f||f(p)))T[i]=v})
 const TOUR=[
  {d:7,c:'軍用船塢庫房：玉山艦坐落在下沉式乾塢的塢墩上',f(){goView(VIEWS[0])}},
  {d:8,c:'艉門放下、上片掀起，露出泛水塢艙、6 輛 AAV7 與 2 輛雲豹 D3',f(){goView(VIEWS[2]);setT('rt:艉門',1);allDoors(1,p=>/艉門/.test(p.g))}},
+ {d:9,c:'泛水塢艙的燈光：掃描聚光',f(){dkMode('scan');goRoom(ROOMS.find(r=>r.n==='泛水塢艙'))}},
+ {d:9,c:'飛行甲板停放 TADF 戰機，可在「TADF 戰機」面板操作與自動垂直起降',f(){dkMode('work');camTo([-88,-24,24],[-58,0,12],.62)}},
  {d:9,c:'右舷主跳板、側門、人行便橋與小艇艙折門',f(){goView(VIEWS[3]);['艇庫折門','主跳板','側門','人行便橋'].forEach(k=>setT('side:'+k,1))}},
  {d:8,c:'機庫捲門與左、右機庫門',f(){goView(VIEWS[4]);['右機庫','左機庫'].forEach(k=>setT('side:'+k,1));allDoors(1,p=>p.g==='機庫前捲門')}},
  {d:9,c:'折臂吊車展開',f(){camTo([-30,-46,40],[-22,0,18],.75);setT('crane',.55)}},
@@ -574,7 +621,7 @@ function step(dt){G.time+=dt;[WW,WP]=waveSet();
  for(let i=0;i<T.length;i++){const p=PRM[i];if(p.k==='spin')continue;let r=RATE[i];const v=E.val[i];if(v===T[i])continue;if(/迴轉|俯仰/.test(p.n)){const g=Object.values(GUN).find(g=>PIX[g.paz]===i||PIX[g.pel]===i);if(g)r=g.slew*RAD/Math.abs(PIX[g.paz]===i?g.a1:g.e1)}const d=T[i]-v,m=r*dt*(UI.cfg?UI.cfg.speed:1);E.val[i]=Math.abs(d)<=m?T[i]:v+Math.sign(d)*m;E.nodeDirty=true}
  if(G.radar){for(const k of['前雷達轉角','後雷達轉角']){const i=PIX['spin:'+k];if(i!==undefined)E.val[i]=(E.val[i]+dt*(k[0]==='前'?132:96))%360}E.nodeSoft=true}
  if(G.env&&Math.abs(SHIP.thr)>.01||Math.abs(SHIP.u)>.3){const i=PIX['spin:螺旋槳轉角'];E.val[i]=(E.val[i]+dt*(SHIP.thr*700+SHIP.u*12))%3600;E.nodeSoft=true}
- stepShip(dt);if(G.env){stepTargets(dt);stepCourse(dt)}stepGuns(dt);stepMissiles(dt);stepParts(dt);stepTour(dt);
+ stepShip(dt);if(G.env){stepTargets(dt);stepCourse(dt)}stepGuns(dt);stepMissiles(dt);stepParts(dt);stepTour(dt);stepDock(dt);if(TD.k)TD.k.tick(dt);
  if(G.env&&G.sail){const f=Math.abs(SHIP.u)/VMAX;if(f>.35&&Math.random()<f*dt*16){const s=Math.random()<.5?1:-1,p=S2W([64,s*1.7,.6]),d=A.dir(SHIP.M,[-.2,s,0]);puff(p,V.add(V.mul(d,5*f),[0,0,3.6*f]),.5,1.7,1.1,V.mul(SMK(),1.35),.45,.5);PT.at(-1).gv=8}}}
 const camU={};
 function frame(paint){light();const vz=CAM.wp[2],inn=insideShip(CAM.lp);let near=clamp((CAM.mode==='bridge'||inn?.1:CAM.dist*.012),.06,1.2);
@@ -584,7 +631,7 @@ function frame(paint){light();const vz=CAM.wp[2],inn=insideShip(CAM.lp);let near
  const anyOpen=E.val.some((v,i)=>v>.02&&(PRM[i].k==='door'||PRM[i].k==='side'||PRM[i].n==='艉門'));
  const fl=FLASH.map(f=>f);for(const m of MSL)if(m.p&&fl.length<4)fl.push({p:V.mad(m.p,m.d,-1),c:[1,.6,.3],i:m.t<60?5:2.5});
  const asp=E.w/E.h,fov=asp<1?Math.min(1.5,2*Math.atan(Math.tan(CAM.fov/2)*Math.min(1.9,1.25/asp))):CAM.fov;
- E.render({env:G.env,cam:CAM.wp,dir:CAM.wd,up:CAM.up,fov,near,far:G.env?9000:500,M:SHIP.M,sun:LIGHT.sun,sunC:LIGHT.sunC,zen:LIGHT.zen,hor:LIGHT.hor,amb:LIGHT.amb,night:LIGHT.night,head:G.head*(inn?1.2:2.2),cloud:G.cloud,time:G.time,flash:fl,
+ E.render({env:G.env,cam:CAM.wp,dir:CAM.wd,up:CAM.up,fov,near,far:G.env?9000:500,M:SHIP.M,sun:LIGHT.sun,sunC:LIGHT.sunC,zen:LIGHT.zen,hor:LIGHT.hor,amb:LIGHT.amb,night:LIGHT.night,head:G.head*(inn?1.2:2.2),cloud:G.cloud,time:G.time,flash:fl,dk:dkU(),shaft:DK.fog*(inn||G.clipOn?1:.7),
   see:CAM.mode==='bridge',variant:G.variant,num:G.num,clip:[ax[0]*s,ax[1]*s,ax[2]*s,cp*s],clipOn:G.clipOn?1:0,inside:G.clipOn||anyOpen||inn||CAM.dist<70,ind:inn?.82:.55,paint,
   objects(o){const spin=G.time*.5;if(!G.env){for(const r of AMMO.rounds){const p=META.ammoPos[r.id];if(!p)continue;o(MS[r.id],A.mul(A.tr(p),A.mul(A.rot([0,0,1],spin),A.tr([0,0,0],r.scale))))}}
    else{for(const t of TG)if(!t.dead){if(t.k==='boat')o(MS.boat,A.mul(A.tr(t.p),A.rot([0,0,1],t.h)));else o(MS.drone,A.toZ(t.v,t.p,1.7))}if(G.sail)COURSE.gates.forEach((g,i)=>{if(i<COURSE.next)return;const h=i===COURSE.next?1.9:1.3;for(const[p,m]of[[g.l,'buoyR'],[g.r,'buoyG']])o(MS[m],A.tr([p[0],p[1],waveH(p[0],p[1])],h))})}
@@ -620,7 +667,7 @@ const kv=a=>h('dl',{class:'kv'},a.map(([k,v])=>[h('dt',{},k),h('dd',{},v)]));
 const srcs=ids=>h('p',{class:'note'},'資料來源：',ids.map((i,n)=>[n?'、':'',h('a',{href:AMMO.sources[i][1],target:'_blank',rel:'noopener'},AMMO.sources[i][0])]));
 function copyBox(label,get,put){const t=h('textarea',{rows:3,spellcheck:false,'aria-label':label,placeholder:'貼上代碼後按「套用」'});return h('div',{},t,row(btn('產生代碼',()=>{t.value=get();t.select();try{navigator.clipboard.writeText(t.value).then(()=>toast('已複製代碼')).catch(()=>toast('請自行複製框內文字'))}catch(e){toast('請自行複製框內文字')}}),btn('套用',()=>{try{put(t.value.trim());toast('已套用')}catch(e){toast('代碼格式不正確，沒有變更')}})))}
 /* ---------- panels ---------- */
-const PDEF=[['nav','導覽',330,500],['door','艙門與艙蓋',350,560],['gun','武器射擊',360,600],['ammo','彈藥庫',430,640],['sail','試駕',360,600],['paint','塗裝',370,640],['env','環境與剖面',340,560],['info','艦艇資料',360,520],['ui','介面自訂',350,600],['help','操作說明',340,430]];
+const PDEF=[['nav','導覽',330,500],['tadf','TADF 戰機',390,660],['door','艙門與艙蓋',350,560],['gun','武器射擊',360,600],['ammo','彈藥庫',430,640],['sail','試駕',360,600],['paint','塗裝',370,640],['env','環境與剖面',340,560],['info','艦艇資料',360,520],['ui','介面自訂',350,600],['help','操作說明',340,430]];
 const small=()=>innerWidth<720;
 function mkPanel([id,title,w,ht]){const sv=(store.get('panels')||{})[id]||{};const p={id,title,w0:w,h0:ht,placed:sv.x!=null&&(sv.x||sv.y),x:0,y:0,w,h:ht,open:false,col:false,lock:false,...sv};
  const body=h('div',{class:'pb'}),lk=h('button',{type:'button',class:'ic',title:'鎖定位置','aria-label':'鎖定位置',onclick(){p.lock=!p.lock;p.sync();saveP()}}),cl=h('button',{type:'button',class:'ic',title:'收合','aria-label':'收合',onclick(){p.col=!p.col;p.sync();saveP()}}),x=h('button',{type:'button',class:'ic',title:'關閉','aria-label':'關閉',onclick(){p.show(false)}},svg('M5 5l10 10M15 5L5 15'));
@@ -635,7 +682,7 @@ function mkPanel([id,title,w,ht]){const sv=(store.get('panels')||{})[id]||{};con
 const svg=d=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 20 20');s.setAttribute('aria-hidden','true');const p=document.createElementNS(s.namespaceURI,'path');p.setAttribute('d',d);s.append(p);return s};
 let svT;const pState=()=>Object.fromEntries(Object.values(UI.P).map(p=>[p.id,{x:p.x,y:p.y,w:p.w,h:p.h,open:p.open,col:p.col,lock:p.lock}]));
 function saveP(){clearTimeout(svT);svT=setTimeout(()=>store.set('panels',pState()),300)}
-const LAY={show:['展示',{nav:'tl'}],inspect:['檢視',{nav:'tl',door:'tr'}],weapon:['射擊',{gun:'tr',ammo:'tl'}],drive:['試駕',{sail:'br',env:'tl'}],paint:['塗裝',{paint:'tr'}],all:['全部展開',null],none:['淨空',{}]};
+const LAY={show:['展示',{nav:'tl',tadf:'tr'}],jet:['TADF',{tadf:'tr'}],inspect:['檢視',{nav:'tl',door:'tr'}],weapon:['射擊',{gun:'tr',ammo:'tl'}],drive:['試駕',{sail:'br',env:'tl'}],paint:['塗裝',{paint:'tr'}],all:['全部展開',null],none:['淨空',{}]};
 function applyLayout(k,st){const top=UI.cfg.bar==='top'?64:12;if(st){for(const id in st)if(UI.P[id]){const p=UI.P[id];Object.assign(p,st[id]);if(p.open)p.show(true);else p.sync()}saveP();syncBar();return}const m=LAY[k][1];if(k==='all'){let x=12,y=top;PDEF.forEach(([id])=>{const p=UI.P[id];p.w=p.w0;p.h=p.h0;p.col=true;p.x=x;p.y=y;p.show(true);y+=54;if(y>innerHeight-60){y=top;x+=p.w0+12}});return}const one=small()?Object.keys(m)[0]:null;for(const p of Object.values(UI.P)){const a=one&&p.id!==one?null:m[p.id];if(!a){p.open=false;p.sync();continue}p.col=false;p.w=Math.min(p.w0,innerWidth-16);const H=innerHeight-top-12;p.h=small()?Math.min(p.h0,innerHeight*.46):Math.min(p.h0,H);p.x=a[1]==='l'?12:innerWidth-p.w-12;p.y=a[0]==='t'&&!small()?top:innerHeight-p.h-12-(small()&&UI.cfg.bar==='bottom'?56:0);if(small())p.x=(innerWidth-p.w)/2;p.show(true)}syncBar();saveP()}
 /* ---------- bar ---------- */
 function buildBar(){const b=$('#bar');b.replaceChildren(h('i',{class:'grip',title:'拖曳工具列'}),h('strong',{},'玉山艦',h('small',{},'LPD-1401')),h('div',{class:'items'},PDEF.filter(p=>!UI.cfg.hide.includes(p[0])).map(p=>h('button',{type:'button','data-p':p[0],onclick(){const q=UI.P[p[0]];q.show(!q.open)}},p[1]))));syncBar();
@@ -662,6 +709,7 @@ const SCH={'原廠灰':{},'遠洋碎片':{pat:6,pc:['#5b7a8c','#2f4a5c','#b9c6c9
 function setPaint(o){const keep=PNT.dec;PNT=Object.assign(P0(),JSON.parse(JSON.stringify(o)));if(!o.dec)PNT.dec=keep;applyPaint();drawDecals();UI.tick()}
 /* ---------- panel contents ---------- */
 const BUILD={
+tadf(b){b.append(TD.box);TD.paint()},
 nav(b){const cur=()=>G.env;b.append(seg('場景',[[0,'軍用船塢庫房'],[1,'海上']],cur,v=>v!==G.env&&setScene(v)),
  grid(btn('播放全艦展演',()=>{G.tour?stopTour():startTour()},'pri'),btn('隱藏介面',()=>{document.body.classList.add('clean');toast('按 H 或點右下角按鈕可叫回介面')}),btn('全螢幕',()=>{try{(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>toast('這個視窗不允許全螢幕'))}catch(e){toast('這個視窗不允許全螢幕')}}),btn('截圖',shot)));
  const tb=$('.pri',b);bind(tb,()=>tb.textContent=G.tour?'停止展演':'播放全艦展演');
@@ -711,6 +759,7 @@ paint(b){b.append(h('div',{class:'sch'},Object.entries(SCH).map(([n,s])=>{const 
  const nm=h('input',{type:'text',placeholder:'配色名稱',maxLength:20,'aria-label':'配色名稱'}),sl=h('div',{class:'chips'}),rs=()=>{const s=store.get('schemes')||{};sl.replaceChildren(...Object.keys(s).map(k=>h('span',{class:'pair'},btn(k,()=>{setPaint(s[k]);dr()},'sm'),h('button',{type:'button',class:'ic','aria-label':'刪除'+k,onclick(){delete s[k];store.set('schemes',s);rs()}},svg('M5 5l10 10M15 5L5 15')))))};rs();
  b.append(sec('我的配色',h('div',{class:'cols'},nm,btn('儲存',()=>{const k=nm.value.trim()||'配色 '+(Object.keys(store.get('schemes')||{}).length+1),s=store.get('schemes')||{};s[k]=JSON.parse(JSON.stringify(PNT));store.set('schemes',s);rs();toast('已儲存「'+k+'」')})),sl,copyBox('塗裝代碼',()=>JSON.stringify({...PNT,dec:PNT.dec.map(d=>({...d,img:null}))}),s=>{const o=JSON.parse(s);if(!o||typeof o.z!=='object')throw 0;setPaint(o);dr()})))},
 env(b){b.append(seg('場景',[[0,'軍用船塢庫房'],[1,'海上']],()=>G.env,v=>v!==G.env&&setScene(v)));const hl=sec('庫房照明',slider('燈光強度',{min:.15,max:2,get:()=>G.hall,set:v=>G.hall=v})),se=sec('天候與海況',slider('時刻',{min:0,max:24,step:.1,get:()=>G.hour,set:v=>G.hour=v,fmt:v=>String(Math.floor(v)%24).padStart(2,'0')+':'+String(Math.floor(v%1*60)).padStart(2,'0')}),row([['清晨',6.4],['正午',12],['黃昏',17.6],['夜間',22]].map(([n,v])=>btn(n,()=>{G.hour=v;UI.tick()},'sm'))),slider('雲量',{get:()=>G.cloud,set:v=>G.cloud=v}),slider('海況',{min:0,max:6,step:.1,get:()=>G.sea,set:v=>G.sea=v,fmt:v=>v.toFixed(1)+' 級'}),slider('浪向',{min:0,max:360,step:5,get:()=>G.wind,set:v=>G.wind=v,fmt:v=>v+'°'}));b.append(hl,se);UI.binds.push([b,()=>{hl.style.display=G.env?'none':'';se.style.display=G.env?'':'none'}]);
+ b.append(sec('塢艙燈光',h('div',{class:'grid'},Object.entries(DKM).map(([k,v])=>{const e=btn(v[0],()=>{DK.show=false;dkMode(k);if(!insideShip(CAM.lp)&&!G.clipOn)goRoom(ROOMS.find(r=>r.n==='泛水塢艙'))});return bind(e,()=>e.setAttribute('aria-pressed',String(DK.mode===k)))})),slider('燈光亮度',{min:0,max:2,get:()=>DK.I,set:v=>DK.I=v}),slider('光束霧氣',{min:0,max:2.5,get:()=>DK.fog,set:v=>DK.fog=v}),row(tog('加開警示旋燈',()=>DK.beacon,v=>DK.beacon=v),tog('加上水波光影',()=>DK.water,v=>DK.water=v)),(()=>{const e=btn('',()=>dkShow(!DK.show));return bind(e,()=>{e.textContent=DK.show?'停止燈光秀':'播放燈光秀';e.setAttribute('aria-pressed',String(DK.show))})})()));
  b.append(sec('剖面',tog('切開艦體',()=>G.clipOn,v=>G.clipOn=v?1:0),seg('剖面方向',[[1,'縱剖'],[0,'橫剖'],[2,'平面']],()=>G.clipAx,v=>{G.clipAx=v;G.clipOn=1}),slider('位置',{min:.02,max:.98,step:.002,get:()=>G.clipPos,set:v=>{G.clipPos=v;G.clipOn=1},fmt:v=>{const r=[[-77,77],[-11.6,11.6],[-6,50]][G.clipAx];return lerp(r[0],r[1],v).toFixed(1)+' m'}}),tog('反向',()=>G.clipRev,v=>G.clipRev=v?1:0),row([['塢艙層',2,.2],['主甲板下',2,.275],['艦橋層',2,.5]].map(([n,a,p])=>btn(n,()=>{G.clipAx=a;G.clipPos=p;G.clipOn=1;G.clipRev=0;UI.tick()},'sm')))));
  b.append(sec('畫面',slider('曝光',{min:.3,max:2.2,get:()=>G.exp,set:v=>G.exp=v}),slider('對比',{min:.8,max:1.4,get:()=>G.con,set:v=>G.con=v}),slider('彩度',{min:0,max:1.8,get:()=>G.sat,set:v=>G.sat=v}),slider('接縫陰影',{get:()=>G.ao,set:v=>G.ao=v}),slider('暗角',{max:1.2,get:()=>G.vig,set:v=>G.vig=v}),slider('音量',{get:()=>G.sound,set:v=>{G.sound=v;if(SND.out)SND.out.gain.value=v},fmt:v=>v?Math.round(v*100)+'%':'靜音'})));
  const fps=h('p',{class:'note'});bind(fps,()=>fps.textContent='目前每秒 '+Math.round(1000/E.stats.ms)+' 張，繪圖 '+E.w+' × '+E.h);b.append(sec('畫質',seg('畫質',[['auto','自動'],['high','高'],['mid','中'],['low','低']],()=>UI.cfg.quality,v=>{UI.cfg.quality=v;saveCfg();setQ()}),fps))},
@@ -752,8 +801,36 @@ function setupInput(cv){const pts=new Map();let mv=0,last=null,down=null;const p
  addEventListener('keyup',e=>{KEYS[e.key.toLowerCase()]=false;KEYS.shift=e.shiftKey;if(e.key===' '){const w=WPN[G.weapon];if(w.g&&!GUN[SEL[G.weapon]].left)GUN[SEL[G.weapon]].on=false}});addEventListener('blur',()=>{for(const k in KEYS)KEYS[k]=false;for(const k in GUN)if(!GUN[k].left)GUN[k].on=false})}
 function doorAt(p){if(!p||p.cat>1)return null;let n=p.node;while(n>0){const q=META.nodes[n].q,k=PRM[q]?.k;if(['door','side','cover','crane'].includes(k)||PRM[q]?.n==='艉門')return q;n=META.nodes[n].p}return null}
 function hover(q,e){if(q===G.hover&&q==null)return;if(q!==G.hover){G.hover=q;E.hl=new Set(q==null?[]:E.nodesOf[q]);E.nodeDirty=true;const s=E.shDirty}const t=$('#tip');if(q==null){t.classList.remove('on');return}const p=PRM[q];t.textContent=p.lab+(p.k==='crane'?'':T[q]>.5?'：點一下關閉':'：點一下開啟');t.style.transform=`translate(${Math.min(e.clientX+14,innerWidth-230)}px,${Math.min(e.clientY+16,innerHeight-40)}px)`;t.classList.add('on')}
-function handlePick(){if(UI.click){const c=UI.click;UI.click=null;const r=E.pick(c[0],c[1]);if(G.paintPick){if(r&&r.cat<2){const z=META.pal[r.mat][8],e=$('.zone[data-z="'+z+'"]');G.paintPick=false;if(e){e.scrollIntoView({block:'center'});e.classList.add('hit');setTimeout(()=>e.classList.remove('hit'),1600);toast('這裡是：'+ZN.find(q=>q[0]===z)[1])}else toast('這個部位使用固定材質，無法改色');UI.tick()}return}const q=doorAt(r);if(q!=null&&G.hoverOn){T[q]=T[q]>.5?0:1;SND.click();UI.tick()}return}
- const m=UI.mx;if(!m||!G.hoverOn||m.buttons||m.pointerType==='touch'||CAM.an||G.tour){if(G.hover!=null&&(CAM.an||m?.buttons))hover(null);return}if(m===UI.lm||performance.now()-(UI.lt||0)<110)return;UI.lt=performance.now();UI.lm=m;const q=doorAt(E.pick(m.clientX/innerWidth*2-1,1-m.clientY/innerHeight*2));hover(q,m);E.cv.style.cursor=q!=null?'pointer':G.paintPick?'crosshair':''}
+function handlePick(){if(UI.click){const c=UI.click;UI.click=null;const r=E.pick(c[0],c[1]);if(G.paintPick){if(r&&r.cat<2){const z=META.pal[r.mat][8],e=$('.zone[data-z="'+z+'"]');G.paintPick=false;if(e){e.scrollIntoView({block:'center'});e.classList.add('hit');setTimeout(()=>e.classList.remove('hit'),1600);toast('這裡是：'+ZN.find(q=>q[0]===z)[1])}else toast('這個部位使用固定材質，無法改色');UI.tick()}return}const td=TD.at((c[0]+1)/2*innerWidth,(1-c[1])/2*innerHeight,r);if(td){TD.untip();if(!UI.P.tadf.open){UI.P.tadf.show(true);if(!small()){TD.k.select(td.p||td.q?td:null);TD.k.sync()}}else TD.k.click(td);return}const q=doorAt(r);if(q!=null&&G.hoverOn){T[q]=T[q]>.5?0:1;SND.click();UI.tick()}return}
+ const m=UI.mx;if(!m||!G.hoverOn||m.buttons||m.pointerType==='touch'||CAM.an||G.tour){if(G.hover!=null&&(CAM.an||m?.buttons))hover(null);return}if(m===UI.lm&&UI.hd!==m&&performance.now()-UI.lt>90){UI.hd=m;if(TD.k&&G.hover==null)TD.over(m,E.pick(m.clientX/innerWidth*2-1,1-m.clientY/innerHeight*2))}if(m===UI.lm||performance.now()-(UI.lt||0)<110)return;TD.untip();UI.lt=performance.now();UI.lm=m;const q=doorAt(E.pick(m.clientX/innerWidth*2-1,1-m.clientY/innerHeight*2));hover(q,m);E.cv.style.cursor=q!=null?'pointer':G.paintPick?'crosshair':''}
+/* ---------- TADF on the flight deck: the aircraft and its controls run inside this scene ---------- */
+const DECK=[-59.5,0,10.215],TD={k:null,box:h('div',{},h('p',{class:'note'},'正在載入 TADF 模型（約 12 MB），完成後會自動停上飛行甲板。')),key:'',tip:null,wt:0,
+ paint(){if(TD.k&&TD.box.firstChild!==TD.k.root)TD.box.replaceChildren(TD.k.root)},
+ script:n=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=n;e.onload=ok;e.onerror=()=>no(new Error(n));document.head.append(e)}),
+ async unpack(D){const b64=D.bin;D.bin=null;let u;if(Uint8Array.fromBase64)u=Uint8Array.fromBase64(b64);else{const s=atob(b64);u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i)}TD.bin=new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());return D},
+ bytes(r){const[len,es,c,o]=r,B=TD.bin;if(!es)return B.slice(o,o+len).buffer;const n=len/c,O=es===1?new Uint8Array(len):es===2?new Uint16Array(len):new Uint32Array(len);for(let k=0;k<c;k++){let a=0;for(let i=0;i<n;i++){const p=o+k*n+i;let z=B[p];if(es>1)z|=B[p+len]<<8;if(es>2)z|=B[p+2*len]<<16|B[p+3*len]<<24;a=(a+((z>>>1)^-(z&1)))|0;O[i*c+k]=a}}return O.buffer},
+ async load(){await TD.script('three.min.js');await TD.script('tadf_deck.js');await TD.script('tadf_air.js');const D=await TD.unpack(window.TADF_DATA.air);const k=TADFDeck(window.THREE,TD.api,D,TD.bytes);await k.load(D.j);D.j=null;TD.bin=null;TD.W=k.W;TD.k=k;E.hook=TD.draw;TD.paint();k.sync()},
+ // light of the ship's scene, in the ship's own axes
+ light(su,sun,fill,scene){const L=LIGHT,hall=!G.env,s=A.idir(SHIP.M,L.sun),a=L.amb||1,set=(c,v,k=1)=>c.value.setRGB(v[0]*k,v[1]*k,v[2]*k);su.sunD.value.set(...s);if(hall){set(su.zen,[.52,.56,.60],a);set(su.hor,[.27,.285,.30],a);set(su.sunC,[.5,.52,.54],a);set(su.lit,[.95,1,1.04],a);set(su.sha,[.4,.43,.46],a);su.uNight.value=0}else{set(su.zen,L.zen);set(su.hor,L.hor);set(su.sunC,L.sunC,.35);set(su.lit,V.add(V.mul(L.hor,.7),V.mul(L.sunC,.3)));set(su.sha,L.hor,.6);su.uNight.value=L.night}su.gain.value=1;su.uSea.value=0;const m=Math.max(...L.sunC,1e-3);sun.color.setRGB(...L.sunC.map(v=>v/m));sun.intensity=m*PI*.92;fill.intensity=0;scene.fog=null},
+ draw(S,pr,vw,w,h){const k=TD.k,W=k.W,L=LIGHT;const key=[G.env,...L.sunC,...L.zen,...L.hor,L.amb].map(v=>v.toFixed(2)).join();if(key!==TD.key&&G.time-TD.wt>.12){TD.key=key;TD.wt=G.time;W.relight()}W.su.sunD.value.set(...A.idir(S.M,S.sun));
+  const p=k.VT.on?[DECK[0]+k.VT.x,DECK[1]+k.VT.y,DECK[2]+k.VT.z+1.5]:[DECK[0],DECK[1],DECK[2]+1.5];W.air.visible=!(S.clipOn&&V.dot(p,S.clip)>S.clip[3]);if(!W.air.visible||V.len(V.sub(S.cam,S2W(p)))>2500)return false;W.deck.visible=!(S.clipOn&&G.clipAx===1);
+  W.camera(pr,M4.mul(vw,A.m4(A.mul(S.M,A.tr(DECK)))));W.envNow();W.draw(E.ms,w,h);return true},
+ // what is under the pointer, unless the ship is in front of it
+ at(cx,cy,r){if(!TD.k||!TD.k.ready)return null;const q=TD.k.pick(cx,cy);return q&&!(r&&r.p&&V.len(V.sub(S2W(r.p),CAM.wp))<q.far-.06)?q:null},
+ untip(){if(TD.tip){TD.tip=null;$('#tip').classList.remove('on');E.cv.style.cursor=''}},
+ over(m,r){const q=TD.at(m.clientX,m.clientY,r),s=q&&TD.k.hint(q);if(!s)return false;const t=$('#tip');t.textContent=s;t.style.transform=`translate(${Math.min(m.clientX+14,innerWidth-230)}px,${Math.min(m.clientY+16,innerHeight-40)}px)`;t.classList.add('on');E.cv.style.cursor='pointer';TD.tip=s;return true},
+ sound(){const k=TD.k,c=SND.ctx;if(!k||!c||!G.sound)return;const p=k.A.rpm,v=k.cockpit()?.45:Math.min(1,30/Math.max(12,V.len(V.sub(CAM.wp,S2W(DECK)))));if(!TD.g){if(p<.02)return;const mk=(ty,f,q)=>{const s=c.createBufferSource(),b=c.createBiquadFilter(),g=c.createGain();s.buffer=SND.nb;s.loop=true;b.type=ty;b.frequency.value=f;b.Q.value=q;g.gain.value=0;s.connect(b);b.connect(g);g.connect(SND.out);s.start();return[b,g]};TD.g=[mk('lowpass',220,.7),mk('bandpass',2100,5)]}const[a,b]=TD.g,n=c.currentTime,l=k.A.vt*.25+k.A.burn*.4;a[1].gain.setTargetAtTime(p<.02?0:(.10+.45*p*p+l)*v,n,.12);a[0].frequency.setTargetAtTime(120+420*p+500*l,n,.12);b[1].gain.setTargetAtTime((.05*p+.09*k.A.lift*p)*v,n,.12);b[0].frequency.setTargetAtTime(700+1900*p,n,.12)}};
+TD.api={get canvas(){return E.cv},get gl(){return E.gl},aspect:()=>E.w/E.h,say:s=>toast(s),light:(...a)=>TD.light(...a),open:()=>UI.P.tadf.open,
+ cam(p,t,f){camTo(V.add(p,DECK),V.add(t,DECK),f,1.4)},turn(a){if(!CAM.an)CAM.yaw+=a},
+ shift(d){CAM.t=V.add(CAM.t,d);if(CAM.an){CAM.an.a.p=V.add(CAM.an.a.p,d);CAM.an.b.p=V.add(CAM.an.b.p,d)}},
+ sit(p,d){CAM.mode='orbit';CAM.an=null;CAM.fov=84*RAD;CAM.dist=.05;CAM.yaw=Math.atan2(d[1],d[0]);CAM.pit=Math.asin(clamp(d[2],-1,1));TD.sy=null;TD.api.seated(p)},
+ seated(p){if(CAM.mode!=='orbit'||CAM.an||G.tour)return false;const y=TD.k?TD.k.VT.yaw*RAD:0;if(TD.sy!=null)CAM.yaw+=y-TD.sy;TD.sy=y;CAM.dist=.05;CAM.t=V.mad(V.add(p,DECK),cdir(CAM.yaw,CAM.pit),.05);return true},stand(){CAM.dist=5},
+ lamps(t){if(t)G.hall=G.hall>.5?.22:1;return G.hall>.5},hangar(t){const L=[...PRM.keys()].filter(i=>PRM[i].g==='機庫前捲門'),o=T[L[0]]>.5;if(t){L.forEach(i=>T[i]=o?0:1);return !o}return o},
+ scene(v){if(v!==undefined&&v!==G.env){setScene(v);TD.k.goto('all')}return G.env},time(v){if(v!==undefined){if(!G.env){setScene(1);TD.k.goto('all')}G.hour=[11,17.6,22][v]}return G.hour>19||G.hour<5?2:G.hour>16.5?1:0},
+ async crew(){await TD.script('tadf_crew.js');const D=await TD.unpack(window.TADF_DATA.crew);return{env:D.j.env,crew:D.j.crew,tex:D.tex}},
+ // exhaust and fan air spreading over the deck
+ wash(z,f,dt,[x,y,yaw]){if(f<.15||z>9)return;const n=f*(1-z/9)*70*dt,c=SMK();for(let i=0;i<n||Math.random()<n-i;i++){const j=Math.random()<.35,ox=j?2.25:-7.9,oy=j?0:Math.random()<.5?1.17:-1.17,cs=Math.cos(yaw),sn=Math.sin(yaw),a=Math.random()*2*PI,r=.5+Math.random()*1.1,p=[DECK[0]+x+ox*cs-oy*sn+Math.cos(a)*r,DECK[1]+y+ox*sn+oy*cs+Math.sin(a)*r,DECK[2]+.15];if(p[0]<-76||Math.abs(p[1])>11)continue;const v=(6+Math.random()*7)*(1-z/14);puff(S2W(p),A.dir(SHIP.M,[Math.cos(a)*v,Math.sin(a)*v,.35+Math.random()*.6]),.35,2.2,.55+Math.random()*.7,V.mul(c,1.05),.16*f,1.6);if(i>8)break}},
+ thud(){SND.noise(260,50,.35,.35)}};
 /* ---------- main ---------- */
 (async function(){const pg=(v,s)=>{$('#load i').style.width=v*100+'%';$('#load p').textContent=s};try{
  pg(.02,'啟動 3D 繪圖');await new Promise(r=>setTimeout(r,20));const cv=$('#gl');E.init(cv);await E.load(META,document.getElementById('geo').textContent.trim(),pg);for(const [k,l] of [['aav','AAV7'],['d3','雲豹 D3']]){pg(.88,'停放 '+l);await E.loadAAV(META[k],document.getElementById(k+'geo').textContent.trim(),document.getElementById(k+'tex').textContent.trim().split('\n'))}pg(.92,'製作彈藥模型');await new Promise(r=>setTimeout(r));buildMeshes();newCourse();resetTargets();
@@ -764,7 +841,8 @@ function handlePick(){if(UI.click){const c=UI.click;UI.click=null;const r=E.pick
   if(UI.cfg.quality==='auto'&&autoL<2&&(++slow===12||slow%240===0)){const gl=E.gl,b=new Uint8Array(4),f=()=>{E.render(E.S);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,b)};f();const q0=performance.now();f();f();if((performance.now()-q0)/2>30){autoL++;slow=0;setQ()}}
   const n=dt>.034?2:1;for(let i=0;i<n;i++)step(dt/n);camStep(dt,KEYS);if(E.nodeDirty||E.nodeSoft){const d=E.nodeDirty,o=E.shDirty;E.updateNodes();E.nodeSoft=false;if(!d&&++E.softN%24)E.shDirty=o}E.resize(cv.clientWidth*E.pr,cv.clientHeight*E.pr);drawAmmo(dt);frame(UI.paint);
   if(G.shot){G.shot=false;const u=cv.toDataURL('image/jpeg',.92),b=$('#shot');b.replaceChildren(h('img',{src:u,alt:'場景截圖'}),note('在圖片上按右鍵或長按即可儲存。'));b.scrollIntoView({block:'nearest'})}
-  handlePick();acc+=raw;if(acc>140){acc=0;UI.tick();drawGauge();if(++tk%3===0){drawMap();if(G.sail)SND.eng(true)}}if(first){first=false;$('#load').classList.add('off');setTimeout(()=>$('#load').remove(),700)}};requestAnimationFrame(loop);window.__ready=true;
+  handlePick();acc+=raw;if(acc>140){acc=0;UI.tick();drawGauge();TD.sound();if(TD.k&&UI.P.tadf.open)TD.k.root.tick();if(++tk%3===0){drawMap();if(G.sail)SND.eng(true)}}if(first){first=false;$('#load').classList.add('off');setTimeout(()=>$('#load').remove(),700)}};requestAnimationFrame(loop);window.__ready=true;if(!store.get('tadf1')){store.set('tadf1',1);if(!small())UI.P.tadf.show(true)}
+ TD.load().catch(e=>{console.error(e);TD.box.replaceChildren(note('TADF 沒有載入成功，請檢查網路後重新整理頁面。'))});
  try{window.claude?.hot?.snapshot?.(()=>({env:G.env,cam:[CAM.t,CAM.yaw,CAM.pit,CAM.dist]}))}catch(e){}
 }catch(e){console.error(e);$('#load').classList.add('err');$('#load p').textContent=e.message||'載入失敗';$('#load i').parentNode.style.display='none'}})();
 
