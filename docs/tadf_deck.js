@@ -206,7 +206,7 @@ void main(){ vec3 d=normalize(D), c=skyc(d);
   let night = 0, lampA = 1; const pm = new THREE.PMREMGenerator(R), cubeRT = new THREE.WebGLCubeRenderTarget(small ? 128 : 256, { type: THREE.HalfFloatType, generateMipmaps: false }), cube = new THREE.CubeCamera(.3, 2500, cubeRT); cube.up.set(0, 0, 1); scene.add(cube);
   let envRT = null, dirtyEnv = true;
   // the flight deck: invisible, it only takes the shadow of the aircraft
-  const deck = W.deck = new THREE.Mesh(new THREE.PlaneGeometry(35, 21.6).translate(1.65, 0, .055), new THREE.ShadowMaterial({ opacity: .55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })); deck.receiveShadow = true; deck.renderOrder = -5; scene.add(deck); dome.visible = false;
+  const deck = W.deck = new THREE.Mesh(new THREE.PlaneGeometry(36.5, 21.6).translate(2.4, 0, .055), new THREE.ShadowMaterial({ opacity: .55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })); deck.receiveShadow = true; deck.renderOrder = -5; scene.add(deck); dome.visible = false;
   const air = W.air = new THREE.Group(), hall = W.hall = new THREE.Group(), outd = W.outd = new THREE.Group(), kit = W.kit = new THREE.Group(), folk = W.folk = new THREE.Group(); scene.add(air, hall, outd, kit, folk);
   function light() { // everything that follows the time of day and the place
     const t = night, i = Math.min(1, Math.floor(t)), f = t - i, a = SKY[i], b2 = SKY[i + 1], inside = E.place === 'hall', fly = E.place === 'sky', jet = E.place === 'fly'; (jet ? W.fw : scene).add(dome); { const s = sun.shadow, f = jet ? 230 : 90; if (s.camera.far !== f) { s.camera.far = f; s.bias = jet ? -.0002 : -.0005; s.camera.updateProjectionMatrix(); } } if (fire.parent !== air) air.add(fire, beam, beam.target);
@@ -245,7 +245,7 @@ void main(){ vec3 d=normalize(D), c=skyc(d);
   W.camera = (proj, view) => { cam.projectionMatrix.fromArray(proj); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); cam.matrixWorldInverse.fromArray(view); cam.matrixWorld.copy(cam.matrixWorldInverse).invert(); cam.matrix.copy(cam.matrixWorld); cam.matrix.decompose(cam.position, cam.quaternion, cam.scale); };
   W.draw = (fb, w, h) => { // colour and depth go straight into the ship's frame buffer, so both hide each other correctly
     R.resetState(); if (rfb !== fb) { rfb = fb; rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType }); R.setRenderTargetFramebuffer(rt, fb); }
-    const s = sun.shadow, z = Math.max(0, air.visible ? air.position.z : 0, W.xbTop || 0), q = (W.xb && W.xb.visible ? 24 : 13.5) + z * .7; if (Math.abs(s.camera.right - q) > .5) { Object.assign(s.camera, { left: -q, right: q, top: q, bottom: -q }); s.camera.updateProjectionMatrix(); } sun.target.position.set(0, 0, 1 + z * .5); sun.position.copy(su.sunD.value).multiplyScalar(45).add(sun.target.position);
+    const s = sun.shadow, z = Math.max(0, air.visible ? air.position.z : 0, W.xbTop || 0), q = (W.tank || W.xb && W.xb.visible ? 24 : 13.5) + z * .7; if (Math.abs(s.camera.right - q) > .5) { Object.assign(s.camera, { left: -q, right: q, top: q, bottom: -q }); s.camera.updateProjectionMatrix(); } sun.target.position.set(0, 0, 1 + z * .5); sun.position.copy(su.sunD.value).multiplyScalar(45).add(sun.target.position);
     R.autoClear = false; R.setRenderTarget(rt); R.render(scene, cam); R.setRenderTarget(null); R.resetState(); plain();
   };
 
